@@ -1,0 +1,33 @@
+{
+  "normalizeLineEndings": [
+    "function normalizeLineEndings(content) {",
+    "\treturn content.replaceAll(\"\\r\\n\", \"\\n\");",
+    "}"
+  ],
+  "countOccurrences": [
+    "function countOccurrences(content, needle) {",
+    "\tlet count = 0;",
+    "\tlet index = 0;",
+    "\twhile (true) {",
+    "\t\tconst found = content.indexOf(needle, index);",
+    "\t\tif (found === -1) return count;",
+    "\t\tcount += 1;",
+    "\t\tindex = found + needle.length;",
+    "\t}",
+    "}"
+  ],
+  "applyLiteralEdit": [
+    "function applyLiteralEdit(content, oldString, newString, replaceAll, displayPath) {",
+    "\tconst oldNorm = normalizeLineEndings(oldString);",
+    "\tif (oldNorm.length === 0) throw new FsError(\"old_string must be a non-empty string\", \"FS_EDIT_NOT_FOUND\");",
+    "\tconst newNorm = normalizeLineEndings(newString);",
+    "\tconst replacements = countOccurrences(content, oldNorm);",
+    "\tif (replacements === 0) throw new FsError(`old_string was not found in \"${displayPath}\"`, \"FS_EDIT_NOT_FOUND\");",
+    "\tif (!replaceAll && replacements > 1) throw new FsError(`old_string matched ${replacements} times in \"${displayPath}\"; provide a more specific old_string or set replace_all to true`, \"FS_AMBIGUOUS_EDIT\");",
+    "\treturn {",
+    "\t\tcontent: content.split(oldNorm).join(newNorm),",
+    "\t\treplacements",
+    "\t};",
+    "}"
+  ]
+}

@@ -1,0 +1,122 @@
+name: DSH version watch
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      verify_version:
+        description: DSH version for verification against main
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: dsh-version-watch
+  cancel-in-progress: false
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
+jobs:
+  select:
+    name: Select the oldest untracked DSH version
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      version: ${{ steps.select.outputs.version }}
+      state: ${{ steps.select.outputs.state }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Select the DSH version
+        timeout-minutes: 5
+        id: select
+        env:
+          WATCH_TOKEN: ${{ github.token }}
+          VERIFY_VERSION: ${{ inputs.verify_version }}
+        run: node scripts/dsh-watch.mjs select
+  check:
+    name: Check DSH on ${{ matrix.runner }}
+    needs: select
+    if: needs.select.outputs.version != ''
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install the DSH CLI
+        timeout-minutes: 5
+        env:
+          CI_DSH_VERSION: ${{ needs.select.outputs.version }}
+        run: node scripts/ci.mjs fetch
+      - name: Check and record the result
+        timeout-minutes: 5
+        env:
+          WATCH_STATE: ${{ needs.select.outputs.state }}
+        run: node scripts/dsh-watch.mjs check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: watch-${{ matrix.runner }}
+          path: ${{ runner.temp }}/dsh-watch/result.json
+          if-no-files-found: error
+  issue:
+    name: File one issue for both platforms
+    needs: [select, check]
+    if: always() && needs.select.result == 'success' && needs.select.outputs.version != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          pattern: watch-*
+          path: ${{ runner.temp }}/dsh-watch/results
+      - name: File the combined issue
+        timeout-minutes: 5
+        if: always()
+        env:
+          WATCH_TOKEN: ${{ github.token }}
+          WATCH_STATE: ${{ needs.select.outputs.state }}
+        run: node scripts/dsh-watch.mjs issue

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "policy": "dsh-plugin-naming/v1",
+  "plugin": {
+    "namespace": "error0function",
+    "name": "cozy-preset",
+    "coordinate": "error0function/cozy-preset",
+    "packageName": "dsh-cozy-preset"
+  },
+  "names": {
+    "pluginNames": [
+      "dsh-cozy-preset",
+      "dsh-cozy-preset-policy"
+    ],
+    "loaderIds": [
+      "dsh-cozy-preset",
+      "dsh-cozy-preset-policy"
+    ],
+    "services": [
+      "error0functionCozyPresetPolicy",
+      "error0functionCozyPresetSettings",
+      "error0functionCozyPresetLibrary"
+    ],
+    "tools": [
+      "cozy_notes"
+    ],
+    "commands": [],
+    "skills": [],
+    "skillProviders": [],
+    "events": [
+      "error0function-cozy-preset/locate",
+      "error0function-cozy-preset/scope"
+    ],
+    "settingsNamespaces": [],
+    "routes": []
+  }
+}

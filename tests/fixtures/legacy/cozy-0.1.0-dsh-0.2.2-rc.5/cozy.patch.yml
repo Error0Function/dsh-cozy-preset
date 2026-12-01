@@ -1,0 +1,3 @@
+- id: dsh-cozy-preset
+  config:
+    notesWordLimit: 4321

@@ -1,0 +1,10 @@
+verifyDepsBeforeRun: false
+overrides:
+  "@deepseek-ai/libreoffice-kit>fflate": 0.8.3
+  "micromark-extension-math>katex": 0.18.7
+allowBuilds:
+  "@deepseek-ai/dsh-subprocess-local": false
+  "@google/genai": false
+  koffi: false
+  node-pty: false
+  protobufjs: false

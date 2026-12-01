@@ -1,0 +1,22 @@
+{
+  "sessions": [
+    {
+      "id": "session-5e99a5d4-7365-4023-81d6-f23bdbab9f10",
+      "preset": "cozy-solo"
+    },
+    {
+      "id": "session-75312658-2eec-421b-ab4d-20775f76d165",
+      "preset": "cozy-lead"
+    }
+  ],
+  "soloNotes": {
+    "sessionId": "session-5e99a5d4-7365-4023-81d6-f23bdbab9f10",
+    "text": "Synthetic Cozy Solo note."
+  },
+  "copy": {
+    "id": "47313d60-b0c9-4404-82d6-d458ff110cfa",
+    "name": "Synthetic Cozy preset copy",
+    "workingStyleMain": "Synthetic fixture working style."
+  },
+  "notesWordLimit": 4321
+}

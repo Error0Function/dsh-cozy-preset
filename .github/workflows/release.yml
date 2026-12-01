@@ -1,0 +1,89 @@
+name: Public Release
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful tag CI run ID (for recovery)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  dispatch:
+    name: Queue release after tag CI
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.repository.private == false &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch != 'main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: candidate-${{ github.event.workflow_run.head_sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: dist
+      - name: Verify CI and dispatch on the tag for provenance
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_REQUIRED: 'true'
+        run: node scripts/ci.mjs release-dispatch
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && github.event.repository.private == false
+    name: Publish and verify the original archive
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: candidate-${{ github.sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run }}
+          path: dist
+      - name: Check the tag, candidate run, and archive; publish and compare both downloads
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          BASELINE_REQUIRED: 'true'
+          NPM_PRERELEASE_TAG: ${{ vars.NPM_PRERELEASE_TAG }}
+        run: node scripts/ci.mjs publish
