@@ -13,6 +13,7 @@ import zhLocale from '../../locale/zh.json' with { type: 'json' }
 import { bundleName, presetNamespace, presetRemote } from '../presets-contract.ts'
 import { CozyNotice, type CozyNoticeItem } from './CozyNotice.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import { loadCatalog } from './compatibility.ts'
 import type { SettingsValue } from './settings.ts'
 import { createModeForm } from './mode-form.ts'
 import { Settings, type CatalogState } from './CozySettingsPanel.tsx'
@@ -23,24 +24,26 @@ const locale = 'error0function.cozyPreset'
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap { [locale]: keyof typeof en }
 }
-export const inject = ['slots', 'locale', 'remote', 'remote.session', 'configForms']
+export const inject = ['slots', 'locale', 'remote', 'configForms']
 
 export async function apply(ctx: Context): Promise<void> {
   ctx.effect(() => ctx.locale.register(locale, { en, zh }))
   const form = ctx.configForms.get<SettingsValue>(bundleName)
   const mode = createModeForm(form)
+  const modeNames = createSnapshotStore(mode.store.getSnapshot().modeNames)
+  ctx.effect(() => mode.store.subscribe(() => modeNames.set(mode.store.getSnapshot().modeNames)))
   ctx.effect(() => mode.dispose)
   const catalog = createSnapshotStore<CatalogState>({ groups: [], unavailable: false })
   let generation = 0
   const refreshCatalog = async () => {
     const current = ++generation
     try {
-      const result = await ctx.remote.session.modelCatalog()
-      if (generation !== current) return
-      if (!result.ok) throw result.error
-      catalog.set({ groups: result.value.groups, unavailable: result.value.failures.length > 0 })
+      const state = await loadCatalog(ctx.get('remote.models'))
+      if (generation === current) catalog.set(state)
     } catch (error) {
-      if (generation === current) catalog.set({ groups: catalog.getSnapshot().groups, unavailable: true })
+      if (generation !== current) return
+      console.warn('Cozy: model catalog request failed', error instanceof Error ? error.name : 'RemoteError')
+      catalog.set({ groups: catalog.getSnapshot().groups, unavailable: true, failed: true })
     }
   }
   ctx.effect(() => () => { generation++ })
@@ -89,7 +92,7 @@ export async function apply(ctx: Context): Promise<void> {
     scope.on('connection/reset', start)
     scope.effect(() => scope.slots.inject('shell.overlay', () => scope.slots.register({
       name: 'shell.overlay', id: `${bundleName}.notices`, locale,
-      inject: () => ({ hooks: { cozyNotices: notices },
+      inject: () => ({ hooks: { cozyNotices: notices, cozyModeNames: modeNames },
         dismissNotice: (id: string) => notices.set(notices.getSnapshot().filter(notice => notice.id !== id)) }),
     }, CozyNotice)))
     scope.effect(() => scope.configForms.whileServed([bundleName], () => scope.slots.inject('plugins.bundle.config', () => scope.slots.register({

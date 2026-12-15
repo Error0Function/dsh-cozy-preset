@@ -1,0 +1,107 @@
+{
+  "config": {
+    "type": "object",
+    "meta": {
+      "default": {}
+    },
+    "dict": {
+      "subagentModel": {
+        "type": "union",
+        "meta": {
+          "default": null,
+          "volatile": true
+        },
+        "list": [
+          {
+            "type": "object",
+            "meta": {
+              "default": {}
+            },
+            "dict": {
+              "provider": {
+                "type": "string",
+                "meta": {
+                  "min": 1,
+                  "required": true
+                }
+              },
+              "model": {
+                "type": "string",
+                "meta": {
+                  "min": 1,
+                  "required": true
+                }
+              },
+              "reasoningEffort": {
+                "type": "string",
+                "meta": {
+                  "min": 1
+                }
+              }
+            }
+          },
+          {
+            "type": "const",
+            "meta": {},
+            "value": null
+          }
+        ]
+      },
+      "soloPromptPreset": {
+        "type": "string",
+        "meta": {
+          "min": 1,
+          "default": "cozy-solo-default",
+          "volatile": true
+        }
+      },
+      "leadPromptPreset": {
+        "type": "string",
+        "meta": {
+          "min": 1,
+          "default": "cozy-lead-default",
+          "volatile": true
+        }
+      },
+      "notesWordLimit": {
+        "type": "number",
+        "meta": {
+          "step": 1,
+          "min": 1,
+          "default": 6000,
+          "volatile": true
+        }
+      },
+      "webSearch": {
+        "type": "boolean",
+        "meta": {
+          "default": true,
+          "volatile": true
+        }
+      },
+      "webFetch": {
+        "type": "boolean",
+        "meta": {
+          "default": true,
+          "volatile": true
+        }
+      },
+      "speakUp": {
+        "type": "boolean",
+        "meta": {
+          "default": true,
+          "volatile": true
+        }
+      },
+      "speakUpSteps": {
+        "type": "number",
+        "meta": {
+          "step": 1,
+          "min": 1,
+          "default": 16,
+          "volatile": true
+        }
+      }
+    }
+  }
+}

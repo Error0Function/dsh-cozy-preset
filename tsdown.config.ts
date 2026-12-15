@@ -22,13 +22,15 @@ export default defineConfig({
     name: 'cozy-css-modules',
     resolveId(source, importer) {
       if (!source.endsWith('.module.css') || !importer) return null
-      return prefix + resolve(dirname(importer), source) + suffix
+      // Rolldown includes virtual module IDs in the distributed bundle.
+      const path = relative(root, resolve(dirname(importer), source)).replaceAll('\\', '/')
+      return prefix + path + suffix
     },
     async load(id) {
       if (!id.startsWith(prefix)) return null
-      const filename = id.slice(prefix.length, -suffix.length)
+      const path = id.slice(prefix.length, -suffix.length)
+      const filename = resolve(root, path)
       this.addWatchFile(filename)
-      const path = relative(root, filename).replaceAll('\\', '/')
       const result = transform({ filename: path, code: await readFile(filename), cssModules: { pattern: '[hash]_[local]' }, minify: true })
       const classes = Object.fromEntries(Object.entries(result.exports ?? {}).map(([key, entry]) => [key, entry.name]))
       styles.set(id, { path, css: result.code.toString() })

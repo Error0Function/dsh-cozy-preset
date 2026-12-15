@@ -1,0 +1,22 @@
+{
+  "sessions": [
+    {
+      "id": "session-20260201-0000-4000-8000-000000000201",
+      "preset": "cozy-solo"
+    },
+    {
+      "id": "session-20260201-0000-4000-8000-000000000202",
+      "preset": "cozy-lead"
+    }
+  ],
+  "soloNotes": {
+    "sessionId": "session-20260201-0000-4000-8000-000000000201",
+    "text": "Synthetic Cozy 0.2.0 Solo note."
+  },
+  "copy": {
+    "id": "263068ff-e61e-4f15-8f0b-3499bc8ea317",
+    "name": "Synthetic Cozy 0.2.0 copy",
+    "workingStyleMain": "Synthetic 0.2.0 fixture working style."
+  },
+  "notesWordLimit": 5432
+}

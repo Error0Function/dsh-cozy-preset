@@ -1,0 +1,7 @@
+- id: dsh-cozy-preset
+  config:
+    soloDisplayName: Solo Fixture
+    leadDisplayName: Lead Fixture
+    notesWordLimit: 5432
+    speakUp: false
+    speakUpSteps: 12

@@ -1,13 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { assertSupportedJsonSchema, validateJsonSchemaValue, type ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { returnsSubagentId } from './prompt.ts'
+import { startChild, supportsContinuation } from './delegation-compat.ts'
 import type { SubagentModel } from './schema.ts'
-
-type ActivationSpec = Parameters<Context['subagents']['startActivation']>[0]
-type LegacyActivationSpec = Pick<ActivationSpec, 'provider' | 'label' | 'signal' | 'delivery'> & {
-  request: Pick<ActivationSpec, 'parent' | 'agentOptions' | 'prompt' | 'maxDepth'> & { cwd?: string }
-}
 
 /** Run the official call unless the current turn captured a child route. */
 export function delegationExecute(
@@ -16,7 +11,6 @@ export function delegationExecute(
   provider: 'spawn' | 'fork',
   modelFor: (exec: Parameters<ToolDefinition['execute']>[1]) => SubagentModel | undefined,
 ): ToolDefinition['execute'] {
-  const legacy = returnsSubagentId(source.description)
   const parameters = source.parameters
   assertSupportedJsonSchema(parameters)
   return async (args, exec) => {
@@ -32,13 +26,12 @@ export function delegationExecute(
     const { description, prompt, cwd, name } = args as { description: string; prompt: string; cwd?: string; name?: string }
     const backend = ctx.subagents.getProvider(provider)
     if (!backend?.capabilities.agentOptions) throw new Error(`subagent provider "${provider}" does not support child agentOptions`)
-    // Local continuation validates the resolved child route during activation on alpha.3.
-    if (backend.prepareContinuable === undefined) {
+    if (!supportsContinuation(backend)) {
       const llm = ctx.get('llm')
       if (llm === undefined) {
         throw new Error('cannot resolve the selected child LLM route because the `llm` service is unavailable')
       }
-      const parentRoute = parent.session.requestHeader()?.config ?? parent.options
+      const parentRoute = parent.model.current() ?? parent.options
       const reasoningEffort = agentOptions.reasoningEffort ?? (agentOptions.provider === parentRoute.provider
         && agentOptions.model === parentRoute.model ? parentRoute.reasoningEffort : undefined)
       await llm.resolveCallConfig({
@@ -57,12 +50,6 @@ export function delegationExecute(
       ...maxDepth === undefined ? {} : { maxDepth },
       ...cwd === undefined ? {} : { cwd },
     }
-    if (legacy) {
-      const spec: LegacyActivationSpec = { ...activation, request }
-      const started = await Reflect.apply(ctx.subagents.startActivation, ctx.subagents, [spec]) as { childId: string }
-      return { kind: 'activation', subagentId: started.childId }
-    }
-    const started = await ctx.subagents.startActivation({ ...activation, ...request, ...name === undefined ? {} : { name } })
-    return { kind: 'activation', name: started.name }
+    return startChild(ctx.subagents, { ...activation, ...request, ...name === undefined ? {} : { name } })
   }
 }

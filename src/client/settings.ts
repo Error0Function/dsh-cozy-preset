@@ -1,8 +1,11 @@
 import type { SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
+import { modes, normalizeModeDisplayName, resolveModeDisplayNames, type CozyMode } from '../mode-names.ts'
 
 export type ModelChoice = { provider: string; model: string; reasoningEffort?: string }
 export interface SettingsValue {
+  soloDisplayName?: string
+  leadDisplayName?: string
   soloPromptPreset: string
   leadPromptPreset: string
   subagentModel: ModelChoice | null
@@ -16,6 +19,15 @@ export const modeDefaults = { soloPromptPreset: 'cozy-solo-default', leadPromptP
 export const modeFields = ['soloPromptPreset', 'leadPromptPreset'] as const
 export type ModeField = typeof modeFields[number]
 export const modeLabels = { soloPromptPreset: 'solo', leadPromptPreset: 'lead' } as const
+export const modeDisplayNameDefaults = { soloDisplayName: modes.solo.name, leadDisplayName: modes.lead.name } as const
+export const modeDisplayNameFields = ['soloDisplayName', 'leadDisplayName'] as const
+export type ModeDisplayNameField = typeof modeDisplayNameFields[number]
+export function effectiveModeDisplayNames(value: Partial<SettingsValue> | undefined): Record<CozyMode, string> {
+  return resolveModeDisplayNames(value?.soloDisplayName, value?.leadDisplayName)
+}
+export function hasDuplicateModeDisplayNames(soloRaw: unknown, leadRaw: unknown): boolean {
+  return normalizeModeDisplayName('solo', soloRaw) === normalizeModeDisplayName('lead', leadRaw)
+}
 export const referencedBy = (value: SettingsValue | undefined, id: string) => modeFields.filter(field => value?.[field] === id)
 export type Mutate = (operations: readonly SettingsPathOpView[], revision: number | undefined) => Promise<boolean>
 

@@ -1,3 +1,5 @@
+import { completionMechanics } from './delegation-compat.ts'
+
 export type DelegationTool = 'subagent' | 'subagent_fork'
 
 export interface PromptPreset {
@@ -34,29 +36,21 @@ export const descriptions: Record<DelegationTool, string> = {
 
 export const interruptPrefix = "Use this only when the user asks you to stop a subagent; to change or end a subagent's work otherwise, use send_message."
 
-const completionOpening = ' This tool starts an independently managed subagent and immediately returns its '
-const legacyCompletion = `${completionOpening}id.`
-
-/** The original tool description identifies hosts whose delegation result is a session id. */
-export function returnsSubagentId(description: string): boolean {
-  return description.includes(legacyCompletion)
-}
-
 /**
  * Replace the official opening and keep the official completion mechanics.
  * @returns undefined when the official description no longer contains those mechanics.
  */
 export function describeTool(tool: DelegationTool, official: string): string | undefined {
-  const at = official.indexOf(returnsSubagentId(official) ? legacyCompletion : `${completionOpening}name.`)
-  return at < 0 ? undefined : descriptions[tool] + official.slice(at)
+  const mechanics = completionMechanics(official)
+  return mechanics === undefined ? undefined : descriptions[tool] + mechanics
 }
 
 /** Follow the editable policy with the Host's coordination text for the available tools. */
-export function policyText(policy: string, tools: readonly DelegationTool[], maxActiveSubagents: number | undefined, legacy = false): string {
+export function policyText(policy: string, tools: readonly DelegationTool[], maxActiveSubagents: number | undefined): string {
   if (tools.length === 0) return ''
   const names = tools.map(name => '`' + name + '`').join(' or ')
   const limit = Number.isFinite(maxActiveSubagents) ? ` The concurrency limit of all the subagents is ${maxActiveSubagents}.` : ''
   const mechanics = `Start independent delegations with ${names} together in one assistant message and continue useful work while they run.${limit} When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.`
-  const coordination = legacy ? '' : ' Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.'
+  const coordination = ' Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.'
   return `${policy}\n\n${mechanics}${coordination}`
 }

@@ -10,7 +10,7 @@ import type { SubagentModel } from './schema.ts'
 import { delegationDepthOf } from './depth.ts'
 import type { CozySettings } from './index.ts'
 import { modes, type CozyMode, type CozyPresetId } from './preset.ts'
-import { builtinPromptPresets, describeTool, interruptPrefix, policyText, returnsSubagentId, type DelegationTool, type PromptPreset } from './prompt.ts'
+import { builtinPromptPresets, describeTool, interruptPrefix, policyText, type DelegationTool, type PromptPreset } from './prompt.ts'
 import { locateEvent, policyService, revisionService, scopeEvent, settingsChangedEvent, type CozyPolicy } from './revision.ts'
 import { hasReplyContent, speakUpMessage } from './speak-up.ts'
 
@@ -68,7 +68,7 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>): void {
   let registrations: Pick<ToolRegistry, 'get' | 'getAll'> | undefined
   const hasRoot = typeof ctx.tools.setRoot === 'function'
   if (hasRoot) {
-    // The alpha.3 PTC root exposes only run_code; its inclusion sees the original bindings.
+    // The PTC root exposes only run_code; its inclusion sees the original bindings.
     const dispose = ctx.tools.setRoot({
       register: () => () => {},
       include(source) { registrations = source; return () => {} },
@@ -103,12 +103,8 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>): void {
   })
   const delegationText = (agent?: Agent, scope?: object) => {
     if (child(agent)) return ''
-    const visible = toolNames.flatMap(name => {
-      const tool = lookup(name, scope)
-      return tool === undefined ? [] : [{ name, description: tool.description }]
-    })
-    return policyText(promptFor(agent).delegationPolicy, visible.map(tool => tool.name),
-      ctx.subagents.maxActiveSubagents, visible.some(tool => returnsSubagentId(tool.description)))
+    const visible = toolNames.filter(name => lookup(name, scope) !== undefined)
+    return policyText(promptFor(agent).delegationPolicy, visible, ctx.subagents.maxActiveSubagents)
   }
   if (!hasRoot) ctx.systemPrompt.section({
     name: 'dsh-cozy-preset:delegation', order: delegationOrder, interpolate: false,
@@ -253,13 +249,12 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>): void {
 
   const syncNotes = (agent: Agent) => {
     if (settings === undefined) return
-    const currentSettings = settings
     const prompt = promptFor(agent)
     const description = child(agent) ? prompt.notesInstructionSubagent : prompt.notesInstructionMain
     const previous = attachedNotes.get(agent)
     if (previous?.description === description) return
     previous?.dispose()
-    const definition = notesTool(description, agent, owner.owns, currentSettings.notes, currentSettings.currentNotesWordLimit)
+    const definition = notesTool(description, agent, owner.owns)
     attachedNotes.set(agent, { description, dispose: agent.ctx.tools.register(definition) })
   }
 
