@@ -21,7 +21,7 @@ const requireBase = createRequire(import.meta.resolve('@deepseek-ai/dsh-base/cor
 
 test('official PTC differs only in the intended rows and settings', () => {
   const upstreamPath = process.env.COZY_WATCH_PTC_PATCH
-  const published = upstreamPath ? loadOptionalPatches('test', upstreamPath)! : official
+  const published = loadOptionalPatches('test', upstreamPath ?? fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-web-app/presets/ptc.patch.yml')))!
   assert.deepEqual(published, official, 'The official npm PTC patch differs from the pinned fixture')
   const [{ insert }] = structuredClone(published)
   const config = (insert as { config: { plugins: any[] } }[])[0].config
@@ -44,7 +44,7 @@ test('official PTC differs only in the intended rows and settings', () => {
       config: { presetId: modes[mode].id, revision: 'r1', mode },
     })
     const description = 'Cozy test preset'
-    assert.deepEqual(cozyPreset(mode, 'r1', description), { ...modes[mode], description, plugins: expected })
+    assert.deepEqual(cozyPreset(mode, 'r1', description, () => {}), { ...modes[mode], description, plugins: expected })
   }
 })
 
@@ -76,10 +76,10 @@ test('installed upstream delegation implementations match the pinned fragments',
 })
 
 test('the installed upstream literal editor matches its pinned implementation', () => {
-  const artifact = readFileSync(requireBase.resolve('@deepseek-ai/dsh-fs-local'), 'utf8').split(/\r?\n/)
+  const artifact = readFileSync(createRequire(requireBase.resolve('@deepseek-ai/dsh-fs-local')).resolve('@deepseek-ai/dsh-util-file-operations'), 'utf8').split(/\r?\n/)
   const fixture: Record<string, string[]> = JSON.parse(readFileSync(path('fixtures/upstream-literal-edit.json'), 'utf8'))
   for (const [name, lines] of Object.entries(fixture)) {
-    const start = artifact.findIndex(line => line.startsWith(`function ${name}(`))
+    const start = artifact.findIndex(line => line.trimStart().startsWith(`const ${name} = `))
     assert.notEqual(start, -1, `${name} needs review against the installed filesystem implementation`)
     assert.deepEqual(artifact.slice(start, start + lines.length), lines)
   }

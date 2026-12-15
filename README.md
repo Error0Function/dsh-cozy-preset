@@ -2,34 +2,36 @@
 
 English | [简体中文](README.zh.md)
 
-I put Cozy Preset together for my own DeepSeek Harness (DSH) workflow. It adds two modes based on the built-in PTC mode: Cozy Solo and Cozy Lead. They share the same setup and differ only in their prompts.
+Cozy Preset is a plugin for DeepSeek Harness (DSH). It adds two modes based on the built-in PTC mode: Cozy Solo and Cozy Lead. They differ only in their prompts.
 
-I wanted it to be easier to work things out with an agent. The idea is to agree on the work before it starts and hear how it is going along the way. For longer tasks, the agent needs somewhere to look up details even after the context has been compacted.
-Cozy relies mostly on system prompts, so the agent won't always follow them.
-There's no special trick here, and I didn't tune Cozy for a particular model. I didn't pile on instructions about efficiency, either. This won't save you tokens. An agent isn't a wish-granting machine. How much you get done depends on how well you know and manage the project, and how well you understand the agent you're working with. You can edit Cozy's system prompts in the settings if you need it to work differently.
+I want the agent to talk through complex work with me before it starts, keep me informed as it goes, and be able to look up the details we discussed even on long tasks. I designed Cozy around those needs.
 
-- **Cozy Solo**: The main agent does most of the work itself. It hands off a task only when the scope is clear and a subagent can finish it independently. It suits most tasks.
-- **Cozy Lead**: The main agent talks through the plan with you and splits up the task. It coordinates the subagents doing most of the work and checks each result. This is a good fit if you want to pair a stronger model for the main agent with a cheaper model for the bulk of the work. See [Subagent model](#change-settings).
+Cozy relies mainly on system prompts, so the results depend on how closely the model follows them. I haven’t optimized Cozy for any particular model or for lower token usage. You can view the built-in presets in the plugin settings and make copies to edit.
+
+- **Cozy Solo**: The main agent does most of the work itself. It delegates only substantial tasks that a subagent can complete independently. This mode suits most tasks.
+- **Cozy Lead**: The main agent discusses the work with you, breaks it into tasks, coordinates the subagents, and checks their results. Subagents do most of the work. This mode suits a setup with a more capable model for the main agent and a less expensive one for subagents. See [Subagent model](#change-settings).
 
 ## Differences from the built-in PTC mode
 
-I like PTC and think it could replace the standard mode entirely. Its prompts take up a fair bit of context because they have to explain how to use the PTC tools. Cozy keeps that setup, including the long prompts.
+I think PTC is better than standard mode for every task, so I built Cozy on PTC.
 
-- I replaced the system prompts to change how the agent works with you. For a complex task, it talks through the approach with you and waits for your go-ahead. It gives you progress updates while it works. If it needs a decision, it explains the situation and gives you a few options. This part is fairly simple and conservative. It works alongside skills like `grillme`; if you like that kind of interaction, I'd still use a dedicated skill for it.
-- I added session notes. The agent keeps them up to date and can read back the exact text even after compaction removes it from the conversation context. That gives it somewhere to keep details it will need later without leaving notes scattered across your computer.
-- You can edit the prompts and save them as presets. The plugin settings show the built-in prompts. Copy one to make your own changes, or write your own prompts from scratch.
-- You can set the subagent model and reasoning effort in the plugin settings. This is mainly useful before DSH 0.2.3, which added its own controls for this.
-- `/creator` lets you turn DSH creator mode on or off in the session you already have open.
-- I added Speak up. When the main agent goes many steps thinking and calling tools without telling you anything, Cozy reminds it to give a short update before it carries on. It's on by default, and you can turn it off in the plugin settings.
-- The built-in web tools (`web_search` and `web_fetch`) are both on by default. You can turn them off separately in the plugin settings if you use your own web service.
-- Subagents can't start subagents of their own. I haven't found a practical use for a deeper chain. If you have one, I'd like to hear what you need it for in [Discussions](https://github.com/Error0Function/dsh-cozy-preset/discussions). You can also fork Cozy and make the change yourself.
-- I left out DSH's goals, plan mode, and workflow tools. I don't think they're quite there yet.
+In PTC mode, the agent can call several tools in a single block of code and pass the output of one directly to the next. The tradeoff is a slightly longer system prompt that explains this way of calling tools in detail.
+
+Here’s what Cozy changes:
+
+- Cozy’s prompts change how the agent works with you. Whether it discusses the approach with you first depends on the cost of the task and how clear the requirements are. The agent gives progress updates as it works. When it needs a decision, it explains the situation and offers a few options. This basic approach is compatible with dedicated skills like `grillme`. I recommend using one for a more in-depth discussion of requirements.
+- Session notes let the agent record and update details it will need later. It can retrieve the original text even after context compaction.
+- You can save custom prompt presets and edit the prompts for the main agent and subagents separately.
+- You can set the subagent model and reasoning effort in Cozy. The agent no longer chooses them each time it delegates. **Model selection** in DSH’s built-in **Subagent** plugin has no effect on Cozy.
+- `/creator` turns DSH creator mode on or off in an existing session.
+- **Speak up** reminds the main agent to give a brief progress update after several steps without a reply.
+- You can turn DSH’s built-in web search and web fetch tools on or off independently if you prefer a third-party service.
+- Cozy supports one level of delegation. Subagents can’t start their own subagents. That’s my personal preference, and it reflects how I think agents should work together. If you see it differently, feel free to share your view in [Discussions](https://github.com/Error0Function/dsh-cozy-preset/discussions) or fork Cozy and make the change yourself.
+- I removed DSH’s goals, plan mode, and workflow tools because I don’t think they’re good enough yet.
 
 ## Installation
 
-Cozy requires DSH `0.2.2-rc.1` or later. Earlier versions might work, but I haven't tested them. I haven't set an upper version limit. New DSH releases can use Cozy as long as they remain backward compatible; I'll update Cozy when it needs changes to work with a new release.
-
-The examples install into the `web` profile. For Desktop, replace `web` with `desktop`.
+The examples use the `web` profile. For Desktop or headless, replace `web` with `desktop` / `headless`.
 
 Install from npm:
 
@@ -65,43 +67,52 @@ To uninstall Cozy, use **Plugins** or run `dsh plugin --profile web remove dsh-c
 
 ### Choose a mode
 
-Start a new session and choose **Cozy Solo** or **Cozy Lead** from the mode list. Installing Cozy does not change your default mode.
+Start a new session and choose **Cozy Solo** or **Cozy Lead** from the mode list.
 
 ### Session notes
 
-The notes are plain text stored in DSH home. The agent uses `cozy_notes` to read, write, edit, or clear them. The built-in presets show how I ask the agent to use the tool. You can change those instructions in your own preset.
+Session notes are plain text stored in DSH home. The agent reads and writes them with `cozy_notes`. The prompt preset tells the agent what to record and how.
 
-Each session has its own notes. A session forked with `subagent_fork` starts with a copy of the parent session's notes.
+Each session has its own notes. With `subagent_fork`, the new session starts with a copy of the parent’s notes at the time of the fork. Subsequent changes to either copy don’t affect the other. With `subagent`, the new session starts with empty notes.
 
-Deleting a session deletes its notes. Archiving it leaves them in place. On startup, DSH checks for any notes left behind after a session was deleted.
+Deleting a session deletes its notes. Archiving it leaves them in place. On startup, Cozy removes any notes left behind by deleted sessions.
 
 ### DSH creator mode
 
-When you turn creator mode on, Cozy makes the built-in `cordis_inspect`, `plugin_manager`, and `plugin_market` tools available, adds `dsh-doc` to the skill list, and sends the agent a message saying creator mode is on. Turning it off reverses the change. It works much like DSH's own creator mode and lets you do the same things.
+Run `/creator` in Web or Desktop to turn DSH creator mode on or off for the current session. The change takes effect on the next turn. Each session has its own setting.
 
-Run `/creator` in Web or Desktop to turn creator mode on or off. The change takes effect on the next turn and applies only to that session.
+In the current version, the only difference between Cozy’s creator mode and DSH’s built-in creator mode is the system prompt. Enabling it gives the agent access to the `cordis_inspect`, `plugin_manager`, and `plugin_market` tools and the `dsh-doc` skill. Cozy sends the agent a message each time you turn creator mode on or off.
 
-Adding or removing tools changes the tool schema at the start of the context, so switching creator mode invalidates the prefix cache. I don't recommend switching it frequently.
+Switching creator mode changes the tool definitions sent to the model and can reduce prefix cache hits. I recommend avoiding frequent switches.
 
 ### Speak up
 
-Cozy's prompts already ask the agent to keep you posted while it works, but a prompt alone is easy to ignore. Speak up is a simple fix for that. Cozy counts how many steps in a row the main agent has taken in a turn without writing anything to you. When the count reaches **Steps before reminder** (16 by default), Cozy adds a reminder on the next step asking the agent to say briefly what it is doing and how far it has got, then keep working. The count then starts over.
+Cozy’s prompts ask the agent to report progress as it works, but some models don’t do this consistently.
 
-It applies only to the main agent. You can read and edit the reminder in the **Speak up** section of a preset.
+With **Speak up** enabled, Cozy counts how many steps in a row the main agent takes without replying during a turn. Once the count reaches **Steps before reminder** (16 by default), Cozy asks the main agent for a brief progress update on the next step and starts counting again.
+
+This applies only to the main agent. You can edit the reminder in the **Speak up** section of a preset.
+
+Newer DSH versions offer an optional **Timeline** plugin. Some of its features overlap with Speak up. If you use Timeline, you may prefer to turn Speak up off.
 
 ### Change settings
 
-In Web or Desktop, open **Plugins** and select **Cozy modes**. The settings are below the plugin description. Click **Save** to apply your changes on the next turn.
+In Web or Desktop, open **Plugins** and select **Cozy modes**. The settings are below the plugin description. **Mode settings** and **Preset library** save separately. Switching between them preserves unsaved edits.
 
 In **Mode settings**:
 
-- Use **Prompt preset** to choose a preset for each mode.
-- **Subagent model** defaults to **Follow the main agent**. Choose **Specify** to set the **Provider** and **Model**. If the model supports it, you can also set **Reasoning effort**.
-- **Notes word-count threshold**: When the notes go over this count, Cozy asks the agent to shorten them. Until the notes are back below the limit, the agent can lower the count but cannot raise it.
-- **Web tools**: **Web search (web_search)** and **Web fetch (web_fetch)** each have their own switch and are on by default. Set providers and API keys in DSH's **Web search and fetch** settings.
-- **Speak up**: On by default. **Steps before reminder** is how many steps in a row the main agent can go without writing to you before Cozy reminds it. The default is 16.
+- **Display names**: Rename the two modes without changing their IDs. The names must be distinct.
+- **Prompt preset**: Choose a preset for each mode.
+- **Subagent model**: Subagents use the main agent’s model by default. You can specify a provider and model, and set the reasoning effort if the model supports it.
+- **Notes word-count threshold**: The default is 6,000. Above that threshold, Cozy asks the agent to shorten its notes. An edit must reduce the word count. A full rewrite can keep the same word count but can’t increase it.
+- **Web tools**: **Web search (web_search)** and **Web fetch (web_fetch)** have separate switches. Both are on by default. Set providers and API keys in DSH’s **Web search and fetch** plugin.
+- **Speak up**: On by default, with a reminder after 16 steps.
 
-In **Preset library**, select a built-in preset and click **Make a copy**. Edit whichever parts you want, or replace the prompts with your own. You can edit sections for the main agent or the subagent. To use the result, select it in **Mode settings** and click **Save**. Click **Delete** to remove a copy. If a mode was using it, that mode goes back to its built-in preset.
+A new word-count threshold takes effect the next time the agent reads or writes its notes. Changes to prompt presets, the subagent model, web tools, and Speak up take effect on the next turn. A model change doesn’t affect subagents that are already running.
+
+In **Preset library**, you can copy a preset and edit the prompts for the main agent and subagents separately. Built-in presets are read-only.
+
+To use a new copy, select it in **Mode settings** and save your selection. After that, edit and save the copy directly. If you delete a copy that’s in use, each affected mode reverts to its own built-in preset.
 
 The **Working style** section can use `{{name}}` variables that DSH has registered. In the **Speak up** section, `{{steps}}` is replaced with the step count.
 
@@ -116,8 +127,11 @@ You can also configure Cozy directly in the profile's `cordis.patch.yml` or the 
 
 - id: dsh-cozy-preset
   config:
+    soloDisplayName: Cozy Solo
+    leadDisplayName: Cozy Lead
     soloPromptPreset: cozy-solo-default
     leadPromptPreset: cozy-lead-default
+    notesWordLimit: 6000
     webSearch: true
     webFetch: true
     speakUp: true
@@ -128,22 +142,32 @@ You can also configure Cozy directly in the profile's `cordis.patch.yml` or the 
 ```
 
 - `default`: DSH's default mode. Set it to `cozy-solo` or `cozy-lead` to make Cozy the default.
+- `soloDisplayName`, `leadDisplayName`: The display names for the two modes, `Cozy Solo` and `Cozy Lead` by default. Leave a name blank to use its default. If both names in the configuration file are the same, Cozy issues a warning and restores both defaults.
 - `soloPromptPreset`, `leadPromptPreset`: The prompt preset for each mode. If Cozy can't find the selected preset, it uses that mode's built-in preset.
 - `subagentModel`: The subagent's `provider` and `model`, with `reasoningEffort` if needed. If omitted, the subagent uses the current model of the agent that starts it.
+- `notesWordLimit`: The word-count threshold for session notes. Defaults to `6000`.
 - `webSearch`, `webFetch`: Control web search and web fetch independently. Both default to `true`.
 - `speakUp`, `speakUpSteps`: Turn Speak up on or off and set its step count. They default to `true` and `16`.
 
 A patch entry replaces the entire `config`, so include every setting you want to keep.
 
-## Limitations
+## How I handle DSH updates
 
-- I've only tested Cozy with DSH `0.2.2-rc.1` and `0.2.3-alpha.3`.
-- DSH `0.2.2-rc.1` doesn't bundle `dsh-doc`, and its Web chat doesn't show the creator mode notice or the Speak up reminder. DSH `0.2.3-alpha.3` shows both.
-- I'll keep Cozy compatible with DSH `0.2.2-rc.1` and later versions until DSH Go moves to a newer DSH runtime.
+I develop Cozy on DSH `0.3.0-rc.2`.
+
+**Currently supported versions: `0.3.0-rc.1` through `0.3.0-rc.2`** (official DSH builds, with the same platform support as DSH).
+
+I use the DSH version bundled with the latest release of DSH Go as a reference when setting the minimum supported version. I follow official DSH releases for development, including prereleases. I’ll keep Cozy compatible with every official release from the minimum through the version I develop on.
+
+I haven’t set an upper limit on the DSH versions Cozy supports. If a new DSH release is compatible, you can use it right away without waiting for me to publish a Cozy update just to change the version declaration.
+
+I’ll keep checking Cozy against the latest DSH releases and update it when needed.
 
 ## Development
 
-Use Node.js `^24.22.3` or `>=26.13.1` and pnpm `12.23.0`. Run `pnpm install --frozen-lockfile`, then `pnpm run typecheck` and `pnpm test`. Run `pnpm pack` to build an installable archive in the repository root.
+Use Node.js `^24.22.3` or `>=26.13.1` and pnpm `12.23.0`. Run `pnpm install --frozen-lockfile`, then `pnpm pack`. The installable archive appears in the repository root.
+
+Before running `pnpm test` for the first time, install Chromium with `pnpm run test:web -- --install-browser`.
 
 ## License
 

@@ -21,7 +21,7 @@
       "\t\t\t\t\t...providerRouteDefaults,",
       "\t\t\t\t\t...config.agentOptions",
       "\t\t\t\t} : config.agentOptions, modelRequest, modelSelectionEnabled, modelSelectionPolicy, parentOptions);",
-      "\t\t\t\tif (subagentProvider.prepareContinuable === void 0 && requiresRoutePreflight) {",
+      "\t\t\t\tif (subagentProvider.continuable !== true && requiresRoutePreflight) {",
       "\t\t\t\t\tconst llm = ctx.get(\"llm\");",
       "\t\t\t\t\tif (llm === void 0) throw new ToolContextUnavailableError(\"cannot resolve the selected child LLM route because the `llm` service is unavailable\");",
       "\t\t\t\t\tconst inheritParentReasoningEffort = providerRouteDefaults === void 0 && !hasDelegationModelRequest(modelRequest) && settingsRoute === void 0;",

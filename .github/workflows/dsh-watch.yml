@@ -8,6 +8,11 @@ on:
         description: DSH version for verification against main
         type: string
         required: false
+      force_retest:
+        description: Re-run all platforms even if already verified for this commit
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -19,7 +24,7 @@ env:
   GIT_CONFIG_VALUE_0: 'true'
 jobs:
   select:
-    name: Select the oldest untracked DSH version
+    name: Select the oldest untracked or retryable DSH version
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -47,6 +52,7 @@ jobs:
         env:
           WATCH_TOKEN: ${{ github.token }}
           VERIFY_VERSION: ${{ inputs.verify_version }}
+          FORCE_RETEST: ${{ inputs.force_retest }}
         run: node scripts/dsh-watch.mjs select
   check:
     name: Check DSH on ${{ matrix.runner }}
@@ -80,15 +86,17 @@ jobs:
         timeout-minutes: 5
         env:
           WATCH_STATE: ${{ needs.select.outputs.state }}
+          WATCH_RUNNER: ${{ matrix.runner }}
         run: node scripts/dsh-watch.mjs check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         timeout-minutes: 5
         with:
           name: watch-${{ matrix.runner }}
           path: ${{ runner.temp }}/dsh-watch/result.json
-          if-no-files-found: error
+          if-no-files-found: warn
   issue:
-    name: File one issue for both platforms
+    name: Reconcile single version issue for both platforms
     needs: [select, check]
     if: always() && needs.select.result == 'success' && needs.select.outputs.version != ''
     runs-on: ubuntu-26.04
@@ -101,6 +109,7 @@ jobs:
         with:
           persist-credentials: false
           ref: main
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         timeout-minutes: 5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,7 +122,7 @@ jobs:
         with:
           pattern: watch-*
           path: ${{ runner.temp }}/dsh-watch/results
-      - name: File the combined issue
+      - name: Reconcile the single version issue
         timeout-minutes: 5
         if: always()
         env:

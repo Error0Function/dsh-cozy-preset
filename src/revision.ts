@@ -22,6 +22,7 @@ export interface CozyPolicy {
   registeredTool(name: string, scope?: object): ToolDefinition | undefined
 }
 
+export const settingsService = 'error0functionCozyPresetSettings'
 export const policyService = 'error0functionCozyPresetPolicy'
 export const revisionService = 'cozyPresetRevision'
 export const revisionServiceLabel = (revision: string) => `cozy-preset:${revision}`

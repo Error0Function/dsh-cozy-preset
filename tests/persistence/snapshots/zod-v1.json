@@ -1,0 +1,98 @@
+{
+  "library": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sections": {
+        "type": "object",
+        "properties": {
+          "workingStyleMain": {
+            "type": "string"
+          },
+          "workingStyleSubagent": {
+            "type": "string"
+          },
+          "collaborationMain": {
+            "type": "string"
+          },
+          "collaborationSubagent": {
+            "type": "string"
+          },
+          "delegationPolicy": {
+            "type": "string"
+          },
+          "notesInstructionMain": {
+            "type": "string"
+          },
+          "notesInstructionSubagent": {
+            "type": "string"
+          },
+          "speakUpPrompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workingStyleMain",
+          "workingStyleSubagent",
+          "collaborationMain",
+          "collaborationSubagent",
+          "delegationPolicy",
+          "notesInstructionMain",
+          "notesInstructionSubagent",
+          "speakUpPrompt"
+        ],
+        "additionalProperties": false
+      },
+      "schemaVersion": {
+        "type": "number",
+        "const": 1
+      }
+    },
+    "required": [
+      "name",
+      "sections",
+      "schemaVersion"
+    ],
+    "additionalProperties": false
+  },
+  "notes": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "version": {
+        "type": "number",
+        "const": 1
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "version",
+      "text"
+    ],
+    "additionalProperties": false
+  },
+  "creator": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "version": {
+        "type": "number",
+        "const": 1
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "version",
+      "enabled"
+    ],
+    "additionalProperties": false
+  }
+}

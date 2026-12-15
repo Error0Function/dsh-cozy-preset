@@ -1,6 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import { modes } from './mode-names.ts'
 
 export interface SubagentModel {
   readonly provider: string
@@ -14,6 +15,8 @@ export const cozyConfig = z.object({
     model: z.string().min(1).required(),
     reasoningEffort: z.string().min(1) as z<ReasoningEffortId | undefined>,
   }), z.const(null)]) as z<SubagentModel | null>).default(null).volatile(),
+  soloDisplayName: z.string().default(modes.solo.name).volatile(),
+  leadDisplayName: z.string().default(modes.lead.name).volatile(),
   soloPromptPreset: z.string().min(1).default('cozy-solo-default').volatile(),
   leadPromptPreset: z.string().min(1).default('cozy-lead-default').volatile(),
   notesWordLimit: z.natural().min(1).default(6000).volatile(),

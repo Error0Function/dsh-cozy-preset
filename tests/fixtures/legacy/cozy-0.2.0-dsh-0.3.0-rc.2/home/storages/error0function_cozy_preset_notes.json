@@ -1,0 +1,15 @@
+{
+  "unit": {
+    "name": "error0function_cozy_preset_notes",
+    "version": 1
+  },
+  "global": null,
+  "tables": {
+    "notes": {
+      "session-20260201-0000-4000-8000-000000000201": {
+        "version": 1,
+        "text": "Synthetic Cozy 0.2.0 Solo note."
+      }
+    }
+  }
+}

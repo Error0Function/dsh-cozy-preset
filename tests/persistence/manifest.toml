@@ -1,0 +1,120 @@
+# Persistence manifest for dsh-cozy-preset (first published at 0.1.0; verified for 0.2.0).
+
+[[identifiers]]
+kind = "package"
+value = "dsh-cozy-preset"
+
+[[identifiers]]
+kind = "loader-row"
+value = "dsh-cozy-preset"
+
+[[identifiers]]
+kind = "mode"
+value = "cozy-solo"
+
+[[identifiers]]
+kind = "mode"
+value = "cozy-lead"
+
+[[identifiers]]
+kind = "prompt-preset"
+value = "cozy-solo-default"
+
+[[identifiers]]
+kind = "prompt-preset"
+value = "cozy-lead-default"
+
+[[identifiers]]
+kind = "tool"
+value = "cozy_notes"
+
+[[identifiers]]
+kind = "session-message-source"
+value = "cozy-creator"
+
+[[identifiers]]
+kind = "session-message-source"
+value = "cozy-speak-up"
+
+[[identifiers]]
+kind = "session-projection"
+value = "cozy.creator-mode"
+
+[[identifiers]]
+kind = "storage-domain"
+value = "error0function_cozy_preset_library"
+
+[[identifiers]]
+kind = "storage-domain"
+value = "error0function_cozy_preset_notes"
+
+[[identifiers]]
+kind = "storage-domain"
+value = "error0function_cozy_preset_creator"
+
+[[identifiers]]
+kind = "browser-storage-key"
+value = "cozy.snippet-notices"
+
+[[storage]]
+id = "config"
+kind = "config"
+location = "cordis.yml#dsh-cozy-preset"
+schemaFormat = "schemastery"
+schemaVersion = 1
+retention = "cannot-lose"
+sampleExtension = "yml"
+
+[[storage]]
+id = "library"
+kind = "storage-domain"
+location = "storages/error0function_cozy_preset_library.json"
+schemaFormat = "zod"
+schemaVersion = 1
+retention = "cannot-lose"
+sampleExtension = "json"
+
+[[storage]]
+id = "notes"
+kind = "storage-domain"
+location = "storages/error0function_cozy_preset_notes.json"
+schemaFormat = "zod"
+schemaVersion = 1
+retention = "cannot-lose"
+sampleExtension = "json"
+
+[[storage]]
+id = "creator"
+kind = "storage-domain"
+location = "storages/error0function_cozy_preset_creator.json"
+schemaFormat = "zod"
+schemaVersion = 1
+retention = "cannot-lose"
+sampleExtension = "json"
+
+[[storage]]
+id = "creator-projection"
+kind = "session-projection"
+location = "session.projection#cozy.creator-mode"
+stateVersion = 1
+retention = "rebuildable"
+
+[[storage]]
+id = "creator-notice"
+kind = "session-record"
+location = "session.events#user/message:cozy-creator"
+recordVersion = 1
+retention = "cannot-lose"
+
+[[storage]]
+id = "speak-up-notice"
+kind = "session-record"
+location = "session.events#user/message:cozy-speak-up"
+recordVersion = 1
+retention = "cannot-lose"
+
+[[storage]]
+id = "snippet-notices"
+kind = "browser"
+location = "sessionStorage#cozy.snippet-notices"
+retention = "rebuildable"

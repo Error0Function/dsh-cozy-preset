@@ -1,0 +1,6 @@
+{
+  "name": "cozy-web-observer",
+  "private": true,
+  "type": "module",
+  "description": "Keep the host-only test observer separate from the installed Cozy Web client"
+}

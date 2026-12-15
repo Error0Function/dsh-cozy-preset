@@ -8,13 +8,14 @@ import { installCreator } from './creator.ts'
 import { hostCopy } from './host-locale.ts'
 import { createSnippetNotices } from './snippet-notices.ts'
 import { bundleName, presetNamespace, presetRemote } from './presets-contract.ts'
+import { resolveModeDisplayNames } from './mode-names.ts'
 import { cozyPreset, modes, type CozyMode } from './preset.ts'
 import { openNotesStore, type NotesStore } from './notes-store.ts'
 import { builtinPromptPresets, type PromptPreset } from './prompt.ts'
-import { locateEvent, policyService, scopeEvent, settingsChangedEvent } from './revision.ts'
+import { locateEvent, policyService, scopeEvent, settingsChangedEvent, settingsService } from './revision.ts'
 import { cozyConfig, type CozyConfig, type SubagentModel } from './schema.ts'
 
-export const settingsService = 'error0functionCozyPresetSettings'
+export { settingsService }
 
 export type PromptPresetResolver = (id: string) => PromptPreset | undefined
 
@@ -82,28 +83,95 @@ export default class CozyPreset {
       invocations: presetRemote.descriptors,
     })
     ctx.provide(settingsService, settings)
-    ctx.on('loader/volatile-update', settings.refreshPromptPresets)
 
     const copy = hostCopy(ctx)
-    for (const mode of ['solo', 'lead'] as const) {
+    const descriptions: Record<CozyMode, string> = {
+      solo: copy.soloDescription,
+      lead: copy.leadDescription,
+    }
+    const readNames = () => resolveModeDisplayNames(
+      this.config.soloDisplayName.get(),
+      this.config.leadDisplayName.get(),
+      message => ctx.logger.warn(message),
+    )
+    interface RegisteredMode {
+      name: string
+      dispose(): Promise<void>
+    }
+    let disposed = false
+    const registerMode = async (mode: CozyMode, name: string): Promise<RegisteredMode> => {
       const presetId = modes[mode].id
-      const description = mode === 'solo' ? copy.soloDescription : copy.leadDescription
       const revision = randomUUID()
-      let registered = true
+      let active = true
       const announce = async () => {
         try {
           await using lease = await ctx.agentPresets.acquireScope(presetId)
-          if (registered) ctx.emit(scopeEvent, revision, lease.key, settings)
+          if (active && !disposed) ctx.emit(scopeEvent, revision, lease.key, settings)
         } catch (error) {
           ctx.logger.debug(`${presetId} has no usable revision: ${String(error)}`)
         }
       }
-      yield ctx.on(locateEvent, (wanted) => { if (wanted === revision) void announce() })
-      yield await ctx.agentPresets.register(cozyPreset(mode, revision, description))
-      yield () => { registered = false }
+      const stopLocate = ctx.on(locateEvent, wanted => { if (wanted === revision) void announce() })
+      let unregister: () => Promise<void>
+      try {
+        unregister = await ctx.agentPresets.register(cozyPreset(mode, revision, descriptions[mode], message => ctx.logger.warn(message), name))
+      } catch (error) {
+        stopLocate()
+        throw error
+      }
+      if (disposed) {
+        stopLocate()
+        await unregister()
+        throw new Error(`Cozy preset ${presetId} disposed during registration`)
+      }
       // Do not await: an incomplete revision may be waiting for the Host to finish loading.
       void announce()
+      return {
+        name,
+        async dispose() {
+          active = false
+          stopLocate()
+          await unregister()
+        },
+      }
     }
+    const registered: Partial<Record<CozyMode, RegisteredMode>> = {}
+    let syncQueue: Promise<void> = Promise.resolve()
+    yield () => {
+      disposed = true
+      return syncQueue.then(async () => {
+        await Promise.all((['solo', 'lead'] as const).map(async mode => {
+          const entry = registered[mode]
+          delete registered[mode]
+          await entry?.dispose()
+        }))
+      })
+    }
+    const initialNames = readNames()
+    for (const mode of ['solo', 'lead'] as const) {
+      registered[mode] = await registerMode(mode, initialNames[mode])
+    }
+    const syncDisplayNames = () => {
+      syncQueue = syncQueue.then(async () => {
+        if (disposed) return
+        const wanted = readNames()
+        for (const mode of ['solo', 'lead'] as const) {
+          if (disposed) return
+          const current = registered[mode]
+          if (current?.name === wanted[mode]) continue
+          delete registered[mode]
+          if (current) await current.dispose()
+          if (disposed) return
+          registered[mode] = await registerMode(mode, wanted[mode])
+        }
+      }).catch(error => {
+        if (!disposed) ctx.logger.error('Cozy could not update mode display names', error)
+      })
+    }
+    ctx.on('loader/volatile-update', () => {
+      settings.refreshPromptPresets()
+      syncDisplayNames()
+    })
   }
 
   private settings(notes: NotesStore, reportSnippetFailure: CozySettings['reportSnippetFailure']): CozySettings {
@@ -118,7 +186,8 @@ export default class CozyPreset {
         return builtin ?? Object.freeze({ ...copy! })
       }
       const fallback = `cozy-${mode}-default` as const
-      if (warned.get(mode) !== id) {
+      // The library attaches after settings initialization and detaches during teardown.
+      if (resolveCopy && warned.get(mode) !== id) {
         warned.set(mode, id)
         this.ctx.logger.warn(`Cozy: prompt preset ${JSON.stringify(id)} not found for ${modes[mode].id}; using ${fallback}.`)
       }

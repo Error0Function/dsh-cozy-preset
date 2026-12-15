@@ -1,6 +1,6 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { NotesStore } from './notes-store.ts'
+import { settingsService } from './revision.ts'
 
 const thresholdRule = 'When the notes are over the word-count threshold, an edit must lower the count and a write must not raise it.'
 const overLimit = 'The notes are over the word-count threshold. An edit must lower the count; a write must not raise it.'
@@ -31,7 +31,7 @@ function withLimit(message: string, count: number, limit: number): string {
 }
 
 /** Define the notes tool for one Agent's current turn description. */
-export function notesTool(description: string, agent: Agent, owns: (agent: Agent) => boolean, store: NotesStore, wordLimit: () => number) {
+export function notesTool(description: string, agent: Agent, owns: (agent: Agent) => boolean) {
   return defineTool({
     name: 'cozy_notes',
     description: description ? `${description}\n\n${thresholdRule}` : thresholdRule,
@@ -49,7 +49,11 @@ export function notesTool(description: string, agent: Agent, owns: (agent: Agent
     async execute(args, exec) {
       if (exec.agent !== agent || !owns(agent)) throw new Error('cozy_notes requires its owning Cozy Agent')
       exec.signal.throwIfAborted()
-      const limit = wordLimit()
+      // Sessions retain their tools across reloads. The live plugin owns the notes domain.
+      const settings = agent.ctx.get(settingsService)
+      if (!settings) throw new Error('Cozy notes are unavailable while the plugin is unloaded')
+      const store = settings.notes
+      const limit = settings.currentNotesWordLimit()
       const id = agent.session.id
       if (args.action === 'read') {
         const text = store.read(id)

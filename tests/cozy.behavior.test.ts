@@ -6,6 +6,7 @@ import { resolveChildAgentOptions } from '@deepseek-ai/dsh-subagent'
 import { ReasoningEffortId, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { ToolExecutionToken } from '@deepseek-ai/dsh-tools'
 import Cozy, { settingsService } from '../src/index.ts'
+import { resolveModeDisplayNames } from '../src/mode-names.ts'
 import { cozyPreset, modes } from '../src/preset.ts'
 import { builtinPromptPresets, describeTool, descriptions, interruptPrefix } from '../src/prompt.ts'
 import { delegationExecute } from '../src/delegation.ts'
@@ -107,6 +108,32 @@ test('each policy reaches the prompt, the tool registry, and the PTC SDK', async
   }
 })
 
+test('an existing session uses the current notes store and limit after Cozy reloads', async t => {
+  const { host, create, tool } = await startHost(t)
+  const first = await host.plugin(Cozy, { notesWordLimit: 2 })
+  const session = await create()
+  const { agent } = session
+  const notes = tool('cozy_notes', agent)!
+  const call = (args: Record<string, string>) => {
+    const callId = ToolCallId('reload-notes')
+    return notes.execute(args, { callId, rootCallId: callId, token: Symbol() as ToolExecutionToken,
+      name: notes.name, arguments: args, agent, signal: new AbortController().signal, deferContext() {}, concludeTurn() {} })
+  }
+  try {
+    agent.session.append('turn/start', { turn: 1 })
+    assert.equal(await call({ action: 'write', content: 'saved' }), 'Notes saved (1/2 words).')
+    await first.dispose()
+    await assert.rejects(call({ action: 'read' }), /Cozy notes are unavailable/)
+    await assert.rejects(call({ action: 'write', content: 'lost' }), /Cozy notes are unavailable/)
+    const second = await host.plugin(Cozy, { notesWordLimit: 3 })
+    try {
+      assert.equal(await call({ action: 'read' }), 'Session notes (1/3 words):\nsaved')
+      assert.equal(await call({ action: 'edit', old_string: 'saved', new_string: 'saved again' }), 'Notes saved (2/3 words).')
+      assert.equal(host.get(settingsService)?.notes.read(agent.id), 'saved again')
+    } finally { await second.dispose() }
+  } finally { await session.dispose(); await first.dispose() }
+})
+
 test('a session that has not started follows the preset it is moved to', async (t) => {
   const { host, spawn, create, policy, officialGuidance, tool } = await startHost(t)
   await host.plugin(spawn, { providerName: 'spawn' })
@@ -169,7 +196,7 @@ test('a policy row gets its scope key from the plugin that registered its revisi
   }
 
   // Registered without the plugin, the row asks once it has an agent and leaves the official tool alone until answered.
-  const remove = await host.agentPresets.register(cozyPreset('solo', 'manual', 'Cozy test preset'))
+  const remove = await host.agentPresets.register(cozyPreset('solo', 'manual', 'Cozy test preset', () => {}))
   const session = await create()
   await using lease = await host.agentPresets.acquireScope('cozy-solo')
   const original = (host.agentPresets.serviceFor(session.agent, policyService)?.registeredTool('subagent', lease.key) ?? host.tools.get('subagent', lease.key))!
@@ -241,6 +268,12 @@ test('spawn and fork preflight the route captured for their parent turn', async 
   const third = { provider: 'fixture', model: 'third' }
   const inherited = ReasoningEffortId('medium')
   await loaded.update({ config: { subagentModel: first } })
+  const nativeSettings = await import('@deepseek-ai/dsh-tool-subagent/model-selection-settings')
+  const defaultModel = { provider: 'fixture', model: 'native' }
+  await host.plugin(nativeSettings.default, { defaultModel })
+  const selection = host.get('subagentModelSelection')!
+  assert.deepEqual(selection.defaultRoute(), defaultModel)
+  const nativeDefault = t.mock.method(selection, 'defaultRoute')
   const root = await create(0, 'cozy-solo', { ...first, reasoningEffort: inherited })
   const session = root.agent.session
   const preflights: object[] = []
@@ -252,7 +285,7 @@ test('spawn and fork preflight the route captured for their parent turn', async 
   const actualGetProvider = host.subagents.getProvider.bind(host.subagents)
   const backends = new Map(['spawn', 'fork'].map(name => {
     const provider = actualGetProvider(name)!
-    return [name, { provider, external: { ...provider, prepareContinuable: undefined } }] as const
+    return [name, { provider, external: { ...provider, continuable: false as const } }] as const
   }))
   t.mock.method(host.subagents, 'getProvider', (name: string) => {
     const backend = backends.get(name)
@@ -315,6 +348,7 @@ test('spawn and fork preflight the route captured for their parent turn', async 
     await executeBoth()
     assert.deepEqual(activation.slice(-2).map(row => row.agentOptions), [undefined, undefined])
     assert.deepEqual(activation[0].agentOptions, first)
+    assert.equal(nativeDefault.mock.callCount(), 0)
     await loaded.update({ config: { subagentModel: first } })
     session.append('turn/end', { turn: 4, reason: { kind: 'completed' } })
     session.append('turn/start', { turn: 5 })
@@ -340,28 +374,34 @@ test('spawn and fork preflight the route captured for their parent turn', async 
   } finally { await root.dispose() }
 })
 
-test('older delegation hosts receive a nested request and return the child id', async t => {
-  const { host, create, tool } = await startHost(t, true)
-  const root = await create()
+test('delegation forwards optional name and cwd and reads the parent live model selection', async t => {
+  const { host, spawn, create, tool } = await startHost(t, true)
+  await host.plugin(spawn, { providerName: 'spawn' })
+  const root = await create(0, 'cozy-solo', { provider: 'fixture', model: 'smaller', reasoningEffort: ReasoningEffortId('medium') })
+  root.agent.model.select({ provider: 'fixture', model: 'smaller', reasoningEffort: ReasoningEffortId('low') })
   const signal = new AbortController().signal
-  const args = { description: 'Check the older route', prompt: 'Record the route', cwd: 'child' }
+  const args = { description: 'Check named route', prompt: 'Record the route', cwd: 'child', name: 'worker-1' }
   const route = { provider: 'fixture', model: 'smaller' }
-  const source = { ...tool('subagent_fork', root.agent)!, description:
-    'Start the official subagent. This tool starts an independently managed subagent and immediately returns its id. The runtime notifies you when it finishes.' }
-  const activation = t.mock.method(host.subagents, 'startActivation', () => ({ childId: 'fixture-child' }))
-  t.mock.method(host.get('llm')!, 'resolveCallConfig', () => undefined)
-  const callId = ToolCallId('legacy-route-test')
+  const source = tool('subagent_fork', root.agent)!
+  const actualGetProvider = host.subagents.getProvider.bind(host.subagents)
+  const provider = actualGetProvider('fork')!
+  const external = { ...provider, continuable: false as const }
+  t.mock.method(host.subagents, 'getProvider', (name: string) =>
+    name === 'fork' ? external : actualGetProvider(name))
+  assert.equal(host.subagents.getProvider('spawn'), actualGetProvider('spawn'))
+  const preflights: object[] = []
+  t.mock.method(host.get('llm')!, 'resolveCallConfig', (cfg: object) => { preflights.push(cfg) })
+  const activation = t.mock.method(host.subagents, 'startActivation', () => ({ name: 'worker-1' }))
+  const callId = ToolCallId('named-route-test')
   try {
-    assert.equal(describeTool('subagent_fork', source.description),
-      descriptions.subagent_fork + ' This tool starts an independently managed subagent and immediately returns its id. The runtime notifies you when it finishes.')
     assert.deepEqual(await delegationExecute(host, source, 'fork', () => route)(args, {
       callId, rootCallId: callId, token: Symbol() as ToolExecutionToken, name: 'subagent_fork',
       arguments: args, agent: root.agent, signal, deferContext() {}, concludeTurn() {},
-    }), { kind: 'activation', subagentId: 'fixture-child' })
+    }), { kind: 'activation', name: 'worker-1' })
+    assert.deepEqual(preflights, [{ ...route, reasoningEffort: 'low' }])
     assert.deepEqual(activation.mock.calls.map(call => call.arguments[0]), [{
-      provider: 'fork', label: args.description, signal, delivery: 'parent', request: {
-        parent: root.agent, agentOptions: route, cwd: args.cwd, maxDepth: 1, prompt: [{ type: 'text', text: args.prompt }],
-      },
+      provider: 'fork', label: args.description, name: args.name, signal, delivery: 'parent',
+      parent: root.agent, agentOptions: route, cwd: args.cwd, maxDepth: 1, prompt: [{ type: 'text', text: args.prompt }],
     }])
   } finally { await root.dispose() }
 })
@@ -390,7 +430,10 @@ test('startup reports all missing host capabilities in one error', () => {
 })
 
 test('unrecognized upstream tool wording is never replaced', () => {
-  for (const tool of names) assert.equal(describeTool(tool, 'Different upstream wording.'), undefined)
+  for (const tool of names) {
+    assert.equal(describeTool(tool, 'Different upstream wording.'), undefined)
+    assert.equal(describeTool(tool, 'Start. This tool starts an independently managed subagent and immediately returns its id.'), undefined)
+  }
 })
 test('web tool switches are independent and take effect at turn boundaries', async t => {
   const { host, create, loader, sections, tool } = await startHost(t, true)
@@ -436,4 +479,57 @@ test('web tool switches are independent and take effect at turn boundaries', asy
   await loaded.update({ config: {} })
   await expectTools(root.agent, true, true)
   await expectTools(child.agent, true, true)
+})
+
+test('mode display names update independently, keep fixed IDs and prompts isolated, and preserve legacy sessions', async t => {
+  const { host, spawn, create, loader, sections, policy } = await startHost(t, true)
+  await host.plugin(spawn, { providerName: 'spawn' })
+  const loaded = [...loader.entries()].find(entry => entry.options.id === 'cozy-fixture')!
+  await loaded.update({ config: { soloDisplayName: 'Solo Alpha', leadDisplayName: 'Lead Beta' } })
+
+  const waitNames = async (expectedSolo: string, expectedLead: string) => {
+    const deadline = Date.now() + 3_000
+    for (;;) {
+      const list = (await host.agentPresets.list()).filter(row => row.id === 'cozy-solo' || row.id === 'cozy-lead')
+      const namesById = Object.fromEntries(list.map(row => [row.id, row.name]))
+      if (list.length === 2 && namesById['cozy-solo'] === expectedSolo && namesById['cozy-lead'] === expectedLead) return list
+      if (Date.now() > deadline) assert.fail(`Timed out waiting for preset names: ${JSON.stringify(namesById)}`)
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+  }
+
+  await waitNames('Solo Alpha', 'Lead Beta')
+  const legacyLead = await create(0, 'cozy-lead')
+  t.after(() => legacyLead.dispose())
+  const beforeSections = await sections(legacyLead.agent)
+  assert.ok(!JSON.stringify(beforeSections).includes('Lead Beta'))
+  assert.ok((await policy(legacyLead.agent)).includes(markers.lead))
+
+  await loaded.update({ config: { soloDisplayName: '  Solo Updated  ', leadDisplayName: '' } })
+  await waitNames('Solo Updated', 'Cozy Lead')
+  assert.ok((await policy(legacyLead.agent)).includes(markers.lead))
+  assert.equal(beforeSections.length > 0, true)
+
+  const warnings: string[] = []
+  assert.deepEqual(resolveModeDisplayNames('Twin Mode', 'Twin Mode', msg => warnings.push(msg)), { solo: 'Cozy Solo', lead: 'Cozy Lead' })
+  assert.equal(warnings.length, 1)
+  await loaded.update({ config: { soloDisplayName: 'Twin Mode', leadDisplayName: 'Twin Mode' } })
+  await waitNames('Cozy Solo', 'Cozy Lead')
+
+  const freshSolo = await create(0, 'cozy-solo')
+  t.after(() => freshSolo.dispose())
+  assert.ok(!JSON.stringify(await sections(freshSolo.agent)).includes('Twin Mode'))
+  assert.ok((await policy(freshSolo.agent)).includes(markers.solo))
+})
+
+test('turning Speak up off preserves the user step count for the next turn after re-enabling', async t => {
+  const { host, loader } = await startHost(t, true)
+  const loaded = [...loader.entries()].find(entry => entry.options.id === 'cozy-fixture')!
+  await loaded.update({ config: { speakUp: true, speakUpSteps: 7 } })
+  const settings = host.get(settingsService)!
+  assert.deepEqual(settings.currentSpeakUp(), { enabled: true, steps: 7 })
+  await loaded.update({ config: { speakUp: false, speakUpSteps: 7 } })
+  assert.deepEqual(settings.currentSpeakUp(), { enabled: false, steps: 7 })
+  await loaded.update({ config: { speakUp: true, speakUpSteps: 7 } })
+  assert.deepEqual(settings.currentSpeakUp(), { enabled: true, steps: 7 })
 })

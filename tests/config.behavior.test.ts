@@ -93,8 +93,20 @@ test('startup writes the default Speak up prompt only to copies missing it', asy
     } finally { await domain.close() }
   } finally { await seed.close() }
 
-  const migrated = await startHost(t, true, false, [], undefined, scratch)
+  const missingId = '8c6033f2-07f7-427c-a4f7-d30461cfab07'
+  const migrated = await startHost(t, false, false, [{
+    id: 'cozy-fixture', name: new URL('../lib/index.js', import.meta.url).href,
+    config: { soloPromptPreset: legacyId, leadPromptPreset: missingId },
+  }], undefined, scratch)
   try {
+    const settings = migrated.host.get(settingsService)!
+    assert.equal(settings.currentPrompt('solo').collaborationMain, 'Preserved old text')
+    assert.deepEqual(settings.currentPrompt('lead'), builtinPromptPresets[modeDefaults.leadPromptPreset])
+    settings.refreshPromptPresets()
+    const warnings = migrated.host.logger.buffer.filter(message => message.type === 'warn')
+      .map(message => message.args.join(' ')).filter(text => text.includes('Cozy: prompt preset'))
+    assert.equal(warnings.length, 1)
+    assert.ok(warnings[0]!.includes(missingId))
     const copies = migrated.host.get(presetNamespace)!.list()
     assert.deepEqual(copies.find(copy => copy.id === legacyId), { id: legacyId, name: expected.name, sections: expected.sections })
     assert.deepEqual(copies.find(copy => copy.id === currentId), { id: currentId, name: current.name, sections: current.sections })
